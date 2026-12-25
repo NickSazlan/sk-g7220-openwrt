@@ -31,8 +31,8 @@ jobs:
           git clone --depth 1 --branch v0.7.1 https://github.com/idiazraz/gn630v-alphawrt.git src/alphawrt
           git clone --depth 1 --filter=blob:none --sparse https://github.com/naoki66/ImmortalWrt-for-Gemtek-brightspeed.git src/gemtek
           git -C src/gemtek sparse-checkout set package/kernel/airoha-voice
-          mkdir -p src/alphawrt-sk-g7220/extras
-          cp -a src/gemtek/package/kernel/airoha-voice src/alphawrt-sk-g7220/extras/airoha-voice
+          mkdir -p src/alphawrt-sk-g7220/black/extras
+          cp -a src/gemtek/package/kernel/airoha-voice src/alphawrt-sk-g7220/black/extras/airoha-voice
           curl -fL --retry 3 -o official.bin https://github.com/idiazraz/alphawrt-sk-g7220/releases/download/v0.7.1/alphawrt-0.7.1-sk-g7220-tclinux-factory.bin
           echo "2f3ab0ea3b766fbc02f80fbb366d47e7156ad2d88c1c54e43345cdce753359a1  official.bin" | sha256sum -c -
           head -c 8192 official.bin > src/alphawrt-sk-g7220/black/stock-fmt/prefix-2000.bin
@@ -44,7 +44,7 @@ jobs:
           import re
           root = Path('src/alphawrt-sk-g7220')
 
-          mf = root / 'extras/airoha-voice/Makefile'
+          mf = root / 'black/extras/airoha-voice/Makefile'
           s = mf.read_text()
           s2 = re.sub(r'DEPENDS:=@TARGET_airoha_an7581_DEVICE_gemtek_xg2010g[^\n]*', 'DEPENDS:=@TARGET_airoha_an7581', s, count=1)
           assert s2 != s, 'DEPENDS line not found'
