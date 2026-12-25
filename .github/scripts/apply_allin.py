@@ -63,7 +63,8 @@ sub(bs,
     'cp "$HERE/93_alphawrt_flow_offload" "$B/etc/uci-defaults/"\n'
     'cp "$HERE/94_alphawrt_wifi_he80" "$B/etc/uci-defaults/"\n'
     'cp "$HERE/95_alphawrt_leds" "$B/etc/uci-defaults/"\n'
-    'cp "$HERE/96_alphawrt_filebrowser" "$B/etc/uci-defaults/"\n')
+    'cp "$HERE/96_alphawrt_filebrowser" "$B/etc/uci-defaults/"\n'
+    'cp "$HERE/97_alphawrt_board_usb" "$B/etc/uci-defaults/"\n')
 sub(bs,
     '0020-wifi-scripts-accept-a-null-rtnl-reply-in-wdev_set_up.patch\n0027-wifi-scripts-keep-the-reason-when-an-interface-can-t.patch"',
     '0020-wifi-scripts-accept-a-null-rtnl-reply-in-wdev_set_up.patch\n'
@@ -313,6 +314,19 @@ for spec in "lan2|mt7530-0:0a:blue:lan-2" "lan3|mt7530-0:0b:blue:lan-3" "lan4|mt
 done
 
 [ -n "$(uci changes system)" ] && uci commit system
+exit 0
+''', 0o755)
+
+write(SK / 'black/97_alphawrt_board_usb', '''#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-only
+# Refresh alphawrt.board.usb (the Simple UI's Mobile page flag) after the USB
+# host fix. 92_alphawrt_tether already ran once on the preserved SK overlay and
+# stays deleted, so this needs a file name of its own.
+flag=$(ls -d /sys/bus/usb/devices/usb* >/dev/null 2>&1 && echo 1 || echo 0)
+[ "$(uci -q get alphawrt.board.usb)" = "$flag" ] && exit 0
+uci -q set alphawrt.board=board
+uci -q set alphawrt.board.usb="$flag"
+uci -q commit alphawrt
 exit 0
 ''', 0o755)
 
