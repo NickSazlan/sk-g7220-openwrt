@@ -1,9 +1,6 @@
-name: alphawrt-skg7220-usb-phone
+name: alphawrt-skg7220-allin
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - alphawrt-usb-phone
 
 jobs:
   build:
@@ -23,7 +20,7 @@ jobs:
             device-tree-compiler u-boot-tools swig libelf-dev xz-utils zstd \
             bzip2 pkg-config
 
-      - name: Fetch AlphaWRT SK-G7220 + GN630V + Gemtek voice package
+      - name: Fetch AlphaWRT SK-G7220 + GN630V + Gemtek voice + FileBrowser Quantum
         run: |
           set -euxo pipefail
           mkdir -p src
@@ -33,137 +30,19 @@ jobs:
           git -C src/gemtek sparse-checkout set package/kernel/airoha-voice
           mkdir -p src/alphawrt-sk-g7220/black/extras
           cp -a src/gemtek/package/kernel/airoha-voice src/alphawrt-sk-g7220/black/extras/airoha-voice
+          mkdir -p src/alphawrt-sk-g7220/black/extras/filebrowser-quantum/files
+          curl -fL --retry 3 -o src/alphawrt-sk-g7220/black/extras/filebrowser-quantum/files/filebrowser \
+            https://github.com/gtsteffaniak/filebrowser/releases/download/v2.1.1-stable/linux-arm64-filebrowser
+          echo "f642d047c96bf48608357995920a2f7ab9f63a75af33cdcae4c82e7b122910ac  src/alphawrt-sk-g7220/black/extras/filebrowser-quantum/files/filebrowser" | sha256sum -c -
+          chmod +x src/alphawrt-sk-g7220/black/extras/filebrowser-quantum/files/filebrowser
           curl -fL --retry 3 -o official.bin https://github.com/idiazraz/alphawrt-sk-g7220/releases/download/v0.7.1/alphawrt-0.7.1-sk-g7220-tclinux-factory.bin
           echo "2f3ab0ea3b766fbc02f80fbb366d47e7156ad2d88c1c54e43345cdce753359a1  official.bin" | sha256sum -c -
           head -c 8192 official.bin > src/alphawrt-sk-g7220/black/stock-fmt/prefix-2000.bin
           mkdir -p src/alphawrt-sk-g7220/backup/flash
 
-      - name: Apply SK-G7220 USB + voice + partition patches
+      - name: Apply all-in SK-G7220 patches
         run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          import re
-          root = Path('src/alphawrt-sk-g7220')
-
-          mf = root / 'black/extras/airoha-voice/Makefile'
-          s = mf.read_text()
-          s2 = re.sub(r'DEPENDS:=@TARGET_airoha_an7581_DEVICE_gemtek_xg2010g[^\n]*', 'DEPENDS:=@TARGET_airoha_an7581', s, count=1)
-          assert s2 != s, 'DEPENDS line not found'
-          mf.write_text(s2)
-
-          bs = root / 'black/build.sh'
-          s = bs.read_text()
-          needle = 'rm -rf package/alphawrt && cp -R "$ALPHAWRT/package" package/alphawrt\n'
-          assert needle in s, 'build.sh needle not found'
-          s = s.replace(needle, needle + 'rm -rf package/kernel/airoha-voice && cp -R "$HERE/extras/airoha-voice" package/kernel/airoha-voice\n', 1)
-          bs.write_text(s)
-
-          cs = root / 'black/config.seed'
-          s = cs.read_text()
-          additions = "\n".join([
-              "CONFIG_PACKAGE_alphawrt-voice=y",
-              "CONFIG_PACKAGE_baresip=y",
-              "CONFIG_PACKAGE_baresip-mod-g711=y",
-              "CONFIG_PACKAGE_baresip-mod-ctrl_tcp=y",
-              "CONFIG_PACKAGE_kmod-airoha-en7581-pcm-spi=y",
-              "CONFIG_PACKAGE_airoha-voice-ctl=y",
-              "CONFIG_PACKAGE_kmod-usb-storage=y",
-              "CONFIG_PACKAGE_kmod-usb-storage-uas=y",
-              "CONFIG_PACKAGE_kmod-fs-vfat=y",
-              "CONFIG_PACKAGE_kmod-fs-exfat=y",
-              "CONFIG_PACKAGE_kmod-fs-ntfs3=y",
-              "CONFIG_PACKAGE_block-mount=y",
-          ]) + "\n"
-          cs.write_text(s.rstrip() + "\n" + additions)
-
-          dts = root / 'black/en7581-skyworth-sk-g7220.dts'
-          s = dts.read_text()
-          start = s.index('partition@3c80000 {')
-          end = s.index('partition@a080000 {', start)
-          newpart = "\t\tpartition@3c80000 {\n\t\t\tlabel = \"alphawrt_data\";\n\t\t\treg = <0x03c80000 0x06400000>;\n\t\t};\n\n"
-          s = s[:start] + newpart + s[end:]
-          s2 = re.sub(r'(partition@a280000\s*\{\s*label = ")alphawrt_data(";)', r'\1alphawrt_old\2', s, count=1)
-          assert s2 != s, 'old alphawrt_data label not found'
-          s = s2
-          extra = "\n".join([
-              "",
-              "&usb0_phy {",
-              "\tairoha,scu = <&scuclk>;",
-              "\tairoha,serdes-port = <AIROHA_SCU_SERDES_USB1>;",
-              "};",
-              "",
-              "/ {",
-              "\tpcm0: pcm@1fbd0000 {",
-              "\t\tcompatible = \"airoha,en7581-pcm\";",
-              "\t\treg = <0x0 0x1fbd0000 0x0 0x1000>;",
-              "\t\treg-names = \"pcm\";",
-              "\t\tinterrupts = <GIC_SPI 27 IRQ_TYPE_LEVEL_HIGH>;",
-              "\t\tairoha,pcm-interface-control = <0xf5051306>;",
-              "\t\tairoha,tx-slot-config = <0x10101000 0x10301020 0x10501040 0x10701060>;",
-              "\t\tairoha,rx-slot-config = <0x10101000 0x10301020 0x10501040 0x10701060>;",
-              "\t\tairoha,dma-channel-mask = <0x01>;",
-              "\t\tstatus = \"okay\";",
-              "\t};",
-              "",
-              "\tisi0: spi@1fbd1000 {",
-              "\t\tcompatible = \"airoha,en7581-isi-spi\";",
-              "\t\treg = <0x0 0x1fbd1000 0x0 0x1000>;",
-              "\t\treg-names = \"isi\";",
-              "\t\tairoha,scu = <&scuclk>;",
-              "\t\tairoha,chip-scu = <&chip_scu>;",
-              "\t\tpinctrl-names = \"default\";",
-              "\t\tpinctrl-0 = <&pcm_spi_pins>;",
-              "\t\t#address-cells = <1>;",
-              "\t\t#size-cells = <0>;",
-              "\t\tstatus = \"okay\";",
-              "",
-              "\t\tproslic@0 {",
-              "\t\t\tcompatible = \"silabs,si32192\";",
-              "\t\t\treg = <0>;",
-              "\t\t\tspi-max-frequency = <10000000>;",
-              "\t\t\tspi-cpha;",
-              "\t\t\tspi-cpol;",
-              "\t\t\tairoha,pcm = <&pcm0>;",
-              "\t\t\tairoha,pcm-channel = <0>;",
-              "\t\t\tsilabs,pcm-slot-skew = <0>;",
-              "\t\t};",
-              "\t};",
-              "};",
-              "",
-              "&en7581_pinctrl {",
-              "\tpcm_spi_pins: pcm-spi-pins {",
-              "\t\tmux {",
-              "\t\t\tfunction = \"pcm_spi\";",
-              "\t\t\tgroups = \"pcm_spi\", \"pcm_spi_cs1\";",
-              "\t\t};",
-              "\t};",
-              "};",
-          ]) + "\n"
-          s += extra
-          dts.write_text(s)
-
-          pre = root / 'black/79_alphawrt_ubi'
-          s = pre.read_text()
-          needle = "\talphawrt_ubi_node ubi0 || return 0\n\t# Note: rootfs_data is the only volume, so always ubi0_0\n"
-          replacement = "\n".join([
-              "\talphawrt_ubi_node ubi0 || return 0",
-              "",
-              "\t# If an older embedded UBI volume was found inside alphawrt_data",
-              "\t# (e.g. stock \"ubifs\" after repartitioning or after a reflash), wipe",
-              "\t# the whole partition and start clean.",
-              "\tif [ -e /sys/class/ubi/ubi0_0 ] && [ \"$(cat /sys/class/ubi/ubi0_0/name 2>/dev/null)\" != \"rootfs_data\" ]; then",
-              "\t\tubidetach -m \"$mtdnum\" >/dev/null 2>&1",
-              "\t\tubiformat \"/dev/mtd$mtdnum\" -y -q || return 0",
-              "\t\tubiattach -m \"$mtdnum\" -d 0 >/dev/null 2>&1 || return 0",
-              "\t\talphawrt_ubi_node ubi0 || return 0",
-              "\tfi",
-              "",
-              "\t# Note: rootfs_data is the only volume, so always ubi0_0",
-          ]) + "\n"
-          assert needle in s, 'preinit needle not found'
-          pre.write_text(s.replace(needle, replacement, 1))
-          print('patches applied')
-          PY
+          python3 .github/scripts/apply_allin.py src
 
       - name: Build AlphaWRT SK-G7220 image
         run: |
@@ -176,7 +55,7 @@ jobs:
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: alphawrt-skg7220-usb-phone
+          name: alphawrt-skg7220-allin
           path: |
             src/openwrt/bin/targets/airoha/an7581/*sk-g7220*
             src/openwrt/bin/targets/airoha/an7581/*.manifest
