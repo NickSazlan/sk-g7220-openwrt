@@ -1,0 +1,62 @@
+name: alphawrt-skg7220-allin
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - name: Checkout build helper branch
+        uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y \
+            build-essential clang flex bison g++ gawk gcc-multilib g++-multilib \
+            gettext git libncurses-dev libssl-dev python3 python3-setuptools \
+            python3-pyelftools rsync unzip zlib1g-dev file wget subversion \
+            device-tree-compiler u-boot-tools swig libelf-dev xz-utils zstd \
+            bzip2 pkg-config
+
+      - name: Fetch AlphaWRT SK-G7220 + GN630V + Gemtek voice + FileBrowser Quantum
+        run: |
+          set -euxo pipefail
+          mkdir -p src
+          git clone --depth 1 --branch v0.7.1 https://github.com/idiazraz/alphawrt-sk-g7220.git src/alphawrt-sk-g7220
+          git clone --depth 1 --branch v0.7.1 https://github.com/idiazraz/gn630v-alphawrt.git src/alphawrt
+          git clone --depth 1 --filter=blob:none --sparse https://github.com/naoki66/ImmortalWrt-for-Gemtek-brightspeed.git src/gemtek
+          git -C src/gemtek sparse-checkout set package/kernel/airoha-voice
+          mkdir -p src/alphawrt-sk-g7220/black/extras
+          cp -a src/gemtek/package/kernel/airoha-voice src/alphawrt-sk-g7220/black/extras/airoha-voice
+          mkdir -p src/alphawrt-sk-g7220/black/extras/filebrowser-quantum/files
+          curl -fL --retry 3 -o src/alphawrt-sk-g7220/black/extras/filebrowser-quantum/files/filebrowser \
+            https://github.com/gtsteffaniak/filebrowser/releases/download/v2.1.1-stable/linux-arm64-filebrowser
+          echo "f642d047c96bf48608357995920a2f7ab9f63a75af33cdcae4c82e7b122910ac  src/alphawrt-sk-g7220/black/extras/filebrowser-quantum/files/filebrowser" | sha256sum -c -
+          chmod +x src/alphawrt-sk-g7220/black/extras/filebrowser-quantum/files/filebrowser
+          curl -fL --retry 3 -o official.bin https://github.com/idiazraz/alphawrt-sk-g7220/releases/download/v0.7.1/alphawrt-0.7.1-sk-g7220-tclinux-factory.bin
+          echo "2f3ab0ea3b766fbc02f80fbb366d47e7156ad2d88c1c54e43345cdce753359a1  official.bin" | sha256sum -c -
+          head -c 8192 official.bin > src/alphawrt-sk-g7220/black/stock-fmt/prefix-2000.bin
+          mkdir -p src/alphawrt-sk-g7220/backup/flash
+
+      - name: Apply all-in SK-G7220 patches
+        run: |
+          python3 .github/scripts/apply_allin.py src
+
+      - name: Build AlphaWRT SK-G7220 image
+        run: |
+          set -euxo pipefail
+          export ALPHAWRT="$GITHUB_WORKSPACE/src/alphawrt"
+          cd "$GITHUB_WORKSPACE/src/alphawrt-sk-g7220"
+          sh black/build.sh "$GITHUB_WORKSPACE/src/openwrt"
+          ls -lh "$GITHUB_WORKSPACE/src/openwrt/bin/targets/airoha/an7581/"
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: alphawrt-skg7220-allin
+          path: |
+            src/openwrt/bin/targets/airoha/an7581/*sk-g7220*
+            src/openwrt/bin/targets/airoha/an7581/*.manifest
+          if-no-files-found: error
