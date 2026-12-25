@@ -36,6 +36,7 @@ jobs:
           curl -fL --retry 3 -o official.bin https://github.com/idiazraz/alphawrt-sk-g7220/releases/download/v0.7.1/alphawrt-0.7.1-sk-g7220-tclinux-factory.bin
           echo "2f3ab0ea3b766fbc02f80fbb366d47e7156ad2d88c1c54e43345cdce753359a1  official.bin" | sha256sum -c -
           head -c 8192 official.bin > src/alphawrt-sk-g7220/black/stock-fmt/prefix-2000.bin
+          mkdir -p src/alphawrt-sk-g7220/backup/flash
 
       - name: Apply SK-G7220 USB + voice + partition patches
         run: |
