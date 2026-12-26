@@ -57,6 +57,18 @@ sub(sp,
     "/^[^\\t]+\\t00000000\\t/",
     "/^[^\\t]+\\t00000000\\t/m")
 
+# ---- AlphaWRT Simple UI: bake the custom Home v11 and 1-5 s live refresh ----
+HELPER = Path(__file__).resolve().parent
+ui = GN / 'package/alphawrt-ui/root/www/alphawrt'
+home_src = HELPER / 'home.js'
+if not home_src.is_file():
+    raise SystemExit(f'missing helper asset: {home_src}')
+write(ui / 'pages/home.js', home_src.read_text())
+sub(ui / 'app.js',
+    '\t\tawait sleep(5000);\n\t\tif (mine != shown) return;\n',
+    '\t\tawait sleep(Math.min(60, Math.max(1, Number(tick.interval) || 5)) * 1000);\n'
+    '\t\tif (mine != shown) return;\n')
+
 # ---- SK build.sh: extra packages, 0021 bridger patch, new uci-defaults ----
 bs = SK / 'black/build.sh'
 sub(bs,

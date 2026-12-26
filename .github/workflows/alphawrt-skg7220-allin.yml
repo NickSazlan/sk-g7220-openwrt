@@ -51,6 +51,10 @@ jobs:
           cd "$GITHUB_WORKSPACE/src/alphawrt-sk-g7220"
           sh black/build.sh "$GITHUB_WORKSPACE/src/openwrt"
           ls -lh "$GITHUB_WORKSPACE/src/openwrt/bin/targets/airoha/an7581/"
+          echo "=== flashable tclinux image ==="
+          ls -lh "$GITHUB_WORKSPACE/src/alphawrt-sk-g7220/backup/flash/"
+          sha256sum "$GITHUB_WORKSPACE/src/alphawrt-sk-g7220/backup/flash/"*tclinux*.bin
+          stat -c '%n %s bytes' "$GITHUB_WORKSPACE/src/alphawrt-sk-g7220/backup/flash/"*tclinux*.bin
 
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
@@ -59,4 +63,5 @@ jobs:
           path: |
             src/openwrt/bin/targets/airoha/an7581/*sk-g7220*
             src/openwrt/bin/targets/airoha/an7581/*.manifest
+            src/alphawrt-sk-g7220/backup/flash/*tclinux*.bin
           if-no-files-found: error
