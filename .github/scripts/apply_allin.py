@@ -137,6 +137,14 @@ adds = [
 for a in adds:
     if a not in s:
         s = s.rstrip() + '\n' + a + '\n'
+# Drop Tailscale to keep the factory image inside the 60 MiB tclinux bank.
+# tailscaled is ~27 MB uncompressed and was disabled on the live router;
+# it can be installed later into the 160 MiB overlay if needed.
+s = re.sub(r'^CONFIG_PACKAGE_(?:tailscale|luci-app-tailscale-community)=.*\n?', '', s, flags=re.M)
+for opt in ('CONFIG_PACKAGE_tailscale', 'CONFIG_PACKAGE_luci-app-tailscale-community'):
+    marker = f'# {opt} is not set'
+    if marker not in s:
+        s = s.rstrip() + '\n' + marker + '\n'
 cs.write_text(s)
 
 # ---- alphawrt-wan-mode: new 128 KiB others flag at offset 0 ----

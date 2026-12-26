@@ -51,6 +51,16 @@ jobs:
           cd "$GITHUB_WORKSPACE/src/alphawrt-sk-g7220"
           sh black/build.sh "$GITHUB_WORKSPACE/src/openwrt"
           ls -lh "$GITHUB_WORKSPACE/src/openwrt/bin/targets/airoha/an7581/"
+          echo "=== flashable tclinux image ==="
+          ls -lh "$GITHUB_WORKSPACE/src/alphawrt-sk-g7220/backup/flash/"
+          sha256sum "$GITHUB_WORKSPACE/src/alphawrt-sk-g7220/backup/flash/"*tclinux*.bin
+          stat -c '%n %s bytes' "$GITHUB_WORKSPACE/src/alphawrt-sk-g7220/backup/flash/"*tclinux*.bin
+          size=$(stat -c %s "$GITHUB_WORKSPACE/src/alphawrt-sk-g7220/backup/flash/"*tclinux*.bin)
+          if [ "$size" -gt 62914560 ]; then
+            echo "::warning::factory image $size bytes exceeds the 60 MiB bank limit (62914560 bytes)"
+          else
+            echo "factory image $size bytes fits the 60 MiB bank (62914560 bytes)"
+          fi
 
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
@@ -59,4 +69,5 @@ jobs:
           path: |
             src/openwrt/bin/targets/airoha/an7581/*sk-g7220*
             src/openwrt/bin/targets/airoha/an7581/*.manifest
+            src/alphawrt-sk-g7220/backup/flash/*tclinux*.bin
           if-no-files-found: error
