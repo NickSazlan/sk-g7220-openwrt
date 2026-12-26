@@ -51,6 +51,12 @@ sub(ph,
 ) &
 ''')
 
+# ---- GN alphawrt-speedtest: /proc/net/route regex needs multiline flag ----
+sp = GN / 'package/alphawrt-speedtest/root/usr/share/rpcd/ucode/alphawrt-speedtest.uc'
+sub(sp,
+    "/^[^\\t]+\\t00000000\\t/",
+    "/^[^\\t]+\\t00000000\\t/m")
+
 # ---- SK build.sh: extra packages, 0021 bridger patch, new uci-defaults ----
 bs = SK / 'black/build.sh'
 sub(bs,
