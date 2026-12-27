@@ -285,6 +285,25 @@ extra = '''
 	function = LED_FUNCTION_LAN;
 	function-enumerator = <4>;
 };
+
+/* Apply the LAN2-4 LED pinmux with the Generic PHY driver too: the driver
+ * core selects the "default" pinctrl state at probe. Keep "gbe-led" as the
+ * second state for the Airoha PHY driver if it is ever enabled. */
+&gsw_phy2 {
+	pinctrl-names = "default", "gbe-led";
+	pinctrl-0 = <&swp2_led0 &swp2_led1>;
+	pinctrl-1 = <&swp2_led0 &swp2_led1>;
+};
+&gsw_phy3 {
+	pinctrl-names = "default", "gbe-led";
+	pinctrl-0 = <&swp3_led0 &swp3_led1>;
+	pinctrl-1 = <&swp3_led0 &swp3_led1>;
+};
+&gsw_phy4 {
+	pinctrl-names = "default", "gbe-led";
+	pinctrl-0 = <&swp4_led0 &swp4_led1>;
+	pinctrl-1 = <&swp4_led0 &swp4_led1>;
+};
 '''
 if 'pcm0: pcm@1fbd0000' in s or '&usb0_phy {' in s:
     raise SystemExit('DTS already patched?')
