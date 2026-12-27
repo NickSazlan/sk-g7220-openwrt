@@ -57,6 +57,17 @@ sub(sp,
     "/^[^\\t]+\\t00000000\\t/",
     "/^[^\\t]+\\t00000000\\t/m")
 
+# ---- v0.7.2 rpcd hotfix: reuse one ubus connection in the UI/mesh ucode ----
+for rel in ('package/alphawrt-ui/root/usr/share/rpcd/ucode/alphawrt.traffic',
+            'package/alphawrt-mesh/root/usr/share/rpcd/ucode/alphawrt.mesh'):
+    p = GN / rel
+    s = p.read_text()
+    s2 = re.sub(r'connect\(\)([.)])', r'bus\1', s)
+    s2 = re.sub(r'^const (HIST|DIR) =', r'const bus = connect(), \1 =', s2, count=1, flags=re.M)
+    if s2 == s:
+        raise SystemExit(f'rpcd hotfix needle not found in {p}')
+    p.write_text(s2)
+
 # ---- AlphaWRT Simple UI: bake the custom Home v11 and 1-5 s live refresh ----
 HELPER = Path(__file__).resolve().parent
 ui = GN / 'package/alphawrt-ui/root/www/alphawrt'
