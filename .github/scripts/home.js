@@ -185,7 +185,7 @@ export default {
 		const order = [ ...savedOrder.filter(k => WIDGETS.some(w => w[0] == k)), ...WIDGETS.map(w => w[0]).filter(k => !savedOrder.includes(k)) ];
 		const prefs = Object.fromEntries(WIDGETS.map(([ k ]) => [ k, uci.get('alphawrt', 'home', k) != '0' ]));
 		let cpuPrev = null, cpuPct = 0, cpuHist = [];
-		let pollN = 0, mounts = null, aito = null;
+		let pollN = 0, mounts = null, aito = null, piCache = null, piStatsCache = null;
 		let refresh = Math.min(5, Math.max(1, parseInt(uci.get('alphawrt', 'home', 'refresh'), 10) || 5));
 		this._refresh = refresh;
 		const toggles = WIDGETS.map(([ key, label, hint ]) => ({ key, label, hint, el: toggle(label, prefs[key], hint) }));
@@ -298,6 +298,8 @@ export default {
 			if (built && buildPoll++ % Math.max(1, Math.round(15 / refresh)) === 0)
 				fetch('/alphawrt/build.txt', { cache: 'no-store' }).then(r => r.ok ? r.text() : '').then(id => { if (id.trim() && id.trim() !== built) location.reload(); }).catch(() => {});
 			const slowDue = pollN++ % Math.max(1, Math.round(60 / refresh)) === 0;
+			const piP = slowDue ? maybe('alphawrt-pihole', 'status', {}, null) : Promise.resolve(piCache);
+			const piStatsP = slowDue && prefs.pihole ? maybe('alphawrt-pihole', 'stats', { top: 5 }, null) : Promise.resolve(piStatsCache);
 			const slowP = slowDue ? Promise.all([ maybe('luci', 'getMountPoints', {}, null), loadAito() ]) : Promise.resolve(null);
 			const [ mode, port ] = line.mode();
 			const wifiIfaces = uci.sections('wireless', 'wifi-iface').filter(w => w.wds != '1' && w.ifname != 'bh0');
@@ -310,9 +312,9 @@ export default {
 				maybe('system', 'info'),
 				maybe('alphawrt', 'pon_info'),
 				port ? maybe('network.device', 'status', { name: port }) : {},
-				maybe('alphawrt-pihole', 'status', {}, null),
+				piP,
 				mode == 'halfbridge' ? maybe('alphawrt', 'hb_clients', {}, null) : null,
-				prefs.pihole ? maybe('alphawrt-pihole', 'stats', { top: 5 }, null) : null,
+				piStatsP,
 				prefs.firmware ? maybe('alphawrt', 'banks', {}, null) : null,
 				prefs.mesh ? maybe('alphawrt.mesh', 'status', {}, null) : null,
 				prefs.homelab ? maybe('alphawrt-homelab', 'status', {}, null) : null,
@@ -328,6 +330,7 @@ export default {
 				slowP
 			]);
 			if (slowRes) { mounts = slowRes[0]; aito = slowRes[1]; }
+			if (slowDue) { piCache = pi; piStatsCache = piStats; }
 			const tempC = tempRaw && typeof tempRaw.data === 'string' && !Number.isNaN(Number(tempRaw.data)) ? Math.round(Number(tempRaw.data) / 1000) : null;
 			const load = Array.isArray(sys?.load) ? sys.load.map(l => (l / 65536).toFixed(2)).join(' / ') : '';
 			const cpuVals = Array.isArray(cpuRaw?.cpu) ? cpuRaw.cpu : [];
@@ -493,10 +496,10 @@ export default {
 			h('div', { class: 'aw-cpu-row' },
 				h('div', {},
 					h('div', { class: 'aw-metric-big' }, `${cpuPct}%`),
-					h('div', { class: 'aw-service-sub' }, `${cores || '?'} cores ? ${board?.kernel || '?'}`)),
+					h('div', { class: 'aw-service-sub' }, `${cores || '-'} cores / ${board?.kernel || '-'}`)),
 				awSpark(cpuHist.length ? cpuHist : [ cpuPct, cpuPct ], 'var(--aw-download)')),
 			h('div', { class: 'aw-kv-grid' },
-				awKv('Load 1/5/15', load || '?'),
+				awKv('Load 1/5/15', load || '-'),
 				awKv('SoC temp', tempC == null ? '—' : `${tempC} °C`)));
 		return awCard('system', 'CPU Usage', null, body, null, 'aw-half aw-cpu', '#/system');
 	},
@@ -676,7 +679,7 @@ export default {
 			root.total && awKv('Overlay flash', `${mb(rootUsed)} / ${mb(root.total)} MB (${rootP}%)`),
 			tmp.total && awKv('RAM tmpfs', `${mb(tmp.used || 0)} / ${mb(tmp.total)} MB`),
 			awKv('Swap', swap.total ? `${mb(swap.total - swap.free)} / ${mb(swap.total)} MB` : 'Not configured'),
-			usb ? awKv('USB /mnt/usb', `${gb(usbUsed)} / ${gb(usb.size)} GB (${usbP}%) ? ${gb(usb.avail ?? usb.free)} free`)
+			usb ? awKv('USB /mnt/usb', `${gb(usbUsed)} / ${gb(usb.size)} GB (${usbP}%) - ${gb(usb.avail ?? usb.free)} free`)
 				: awKv('USB /mnt/usb', mounts ? 'Not mounted' : 'Unavailable'));
 		return awCard('box', 'Storage', status, body, [ 'Manage', '#/system' ], 'aw-half aw-storage');
 	},
