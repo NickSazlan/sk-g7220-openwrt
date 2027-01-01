@@ -1,0 +1,7 @@
+42 4 * * * /usr/local/bin/pihole daily >/dev/null 2>&1
+*/15 * * * * /usr/local/bin/pihole housekeep >/dev/null 2>&1
+0 0 * * * /etc/init.d/acme renew
+
+# AITO live hourly refresh (added 2026-12-27): Phase 3.5 HTML status + Phase 5 forecast (predict-only)
+59 * * * * ( /usr/bin/ucode /usr/share/aito/aito-report.uc --html --out /mnt/usb/.aito/aito-report.html ; /usr/bin/ucode /usr/share/aito/phase5-engine.uc --out-dir /mnt/usb/.aito/phase5 --fallback-dir /opt/aito/data/phase5 --usb-mountpoint /mnt/usb --telemetry-dir /mnt/usb/.aito ) 2>&1 | logger -t aito-live
+* * * * * /usr/local/bin/sqm-tune-check.sh >/dev/null 2>&1

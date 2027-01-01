@@ -1,0 +1,13 @@
+# Put your custom commands here that should be executed once
+# the system init finished. By default this file does nothing.
+
+[ -x /usr/local/bin/ppe-hash-init.sh ] && /usr/local/bin/ppe-hash-init.sh
+if [ -x /usr/local/bin/irq-affinity.sh ]; then
+	/usr/local/bin/irq-affinity.sh
+	if [ ! -e /etc/irq-affinity.verified ]; then
+		start-stop-daemon -S -b -x /usr/local/bin/irq-affinity-watchdog.sh >/dev/null 2>&1
+	fi
+fi
+[ -x /usr/local/bin/sqm-tune.sh ] && /usr/local/bin/sqm-tune.sh >/dev/null 2>&1
+
+exit 0

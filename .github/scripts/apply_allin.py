@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Apply the all-in SK-G7220 build customizations to fresh v0.7.1 checkouts."""
 from pathlib import Path
-import re, sys
+import re, shutil, sys
 
 ROOT = Path(sys.argv[1]) if len(sys.argv) > 1 else Path('src')
 SK = ROOT / 'alphawrt-sk-g7220'
@@ -80,6 +80,62 @@ sub(ui / 'app.js',
     '\t\tawait sleep(Math.min(60, Math.max(1, Number(tick.interval) || 5)) * 1000);\n'
     '\t\tif (mine != shown) return;\n')
 
+# ---- LuCI AlphaWRT theme: make the Simple button work on mobile ----
+# Point it straight at /alphawrt/ (avoids a stale cached / redirect) and add an
+# explicit click handler as a fallback for touch browsers.
+theme = GN / 'package/luci-theme-alphawrt'
+sub(theme / 'ucode/template/themes/alphawrt/header.ut',
+    '<a class="to-simple" href="/"><span>',
+    '<a class="to-simple" href="/alphawrt/"><span>')
+sub(theme / 'htdocs/luci-static/alphawrt/nav.js',
+    "\t\tif (ev.target.closest('.theme-toggle')) {",
+    "\t\tif (ev.target.closest('.to-simple')) {\n"
+    "\t\t\tev.preventDefault();\n"
+    "\t\t\twindow.location.assign('/alphawrt/');\n"
+    "\t\t\treturn;\n"
+    "\t\t}\n"
+    "\t\tif (ev.target.closest('.theme-toggle')) {")
+
+# ---- Bake live-overlay AITO / SQM / IRQ / PPE persistence into the image ----
+# The payload is installed by 98_alphawrt_bake at first boot so it wins over
+# package default files (notably sqm's /etc/init.d/sqm and /etc/config/sqm).
+bake_src = HELPER / 'bake'
+if not bake_src.is_dir():
+    raise SystemExit(f'missing helper bake tree: {bake_src}')
+bake_dst = SK / 'black/bake'
+if bake_dst.exists():
+    shutil.rmtree(bake_dst)
+shutil.copytree(bake_src, bake_dst)
+
+write(SK / 'black/98_alphawrt_bake', '''#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-only
+SRC=/usr/share/alphawrt-bake/files
+[ -d "$SRC" ] || exit 0
+mkdir -p /etc/init.d /etc/rc.d /etc/config /etc/crontabs /etc/hotplug.d/iface \\
+	/usr/local/bin /usr/share/aito /opt/aito/data/phase5
+cp -a "$SRC/." /
+chmod 755 /etc/init.d/aito /etc/init.d/aito-learner /etc/init.d/aito-advisory \\
+	/etc/init.d/sqm /etc/hotplug.d/iface/12-sqm-tune /etc/rc.local \\
+	/usr/local/bin/sqm-tune.sh /usr/local/bin/sqm-tune-check.sh \\
+	/usr/local/bin/irq-affinity.sh /usr/local/bin/irq-affinity-watchdog.sh \\
+	/usr/local/bin/ppe-hash-init.sh /usr/local/bin/ppe-boot-watchdog.sh
+chmod 600 /etc/config/aito /etc/config/sqm /etc/crontabs/root
+ln -sf ../init.d/aito /etc/rc.d/S99aito
+ln -sf ../init.d/aito-learner /etc/rc.d/S99aito-learner
+ln -sf ../init.d/aito-advisory /etc/rc.d/S99aito-advisory
+ln -sf ../init.d/aito /etc/rc.d/K10aito
+ln -sf ../init.d/aito-learner /etc/rc.d/K10aito-learner
+ln -sf ../init.d/aito-advisory /etc/rc.d/K10aito-advisory
+ln -sf ../init.d/sqm /etc/rc.d/S50sqm
+if ! grep -q 'phase5-engine.uc' /etc/crontabs/root 2>/dev/null; then
+	printf '%s\\n' '59 * * * * ( /usr/bin/ucode /usr/share/aito/aito-report.uc --html --out /mnt/usb/.aito/aito-report.html ; /usr/bin/ucode /usr/share/aito/phase5-engine.uc --out-dir /mnt/usb/.aito/phase5 --fallback-dir /opt/aito/data/phase5 --usb-mountpoint /mnt/usb --telemetry-dir /mnt/usb/.aito ) 2>&1 | logger -t aito-live' >> /etc/crontabs/root
+fi
+if ! grep -q 'sqm-tune-check.sh' /etc/crontabs/root 2>/dev/null; then
+	printf '%s\\n' '* * * * * /usr/local/bin/sqm-tune-check.sh >/dev/null 2>&1' >> /etc/crontabs/root
+fi
+exit 0
+''', 0o755)
+
 # ---- SK build.sh: extra packages, 0021 bridger patch, new uci-defaults ----
 bs = SK / 'black/build.sh'
 sub(bs,
@@ -93,7 +149,10 @@ sub(bs,
     'cp "$HERE/94_alphawrt_wifi_he80" "$B/etc/uci-defaults/"\n'
     'cp "$HERE/95_alphawrt_leds" "$B/etc/uci-defaults/"\n'
     'cp "$HERE/96_alphawrt_filebrowser" "$B/etc/uci-defaults/"\n'
-    'cp "$HERE/97_alphawrt_board_usb" "$B/etc/uci-defaults/"\n')
+    'cp "$HERE/97_alphawrt_board_usb" "$B/etc/uci-defaults/"\n'
+    'cp "$HERE/98_alphawrt_bake" "$B/etc/uci-defaults/"\n'
+    'mkdir -p "$B/usr/share/alphawrt-bake"\n'
+    'cp -a "$HERE/bake" "$B/usr/share/alphawrt-bake/files"\n')
 sub(bs,
     '0020-wifi-scripts-accept-a-null-rtnl-reply-in-wdev_set_up.patch\n0027-wifi-scripts-keep-the-reason-when-an-interface-can-t.patch"',
     '0020-wifi-scripts-accept-a-null-rtnl-reply-in-wdev_set_up.patch\n'
@@ -144,6 +203,9 @@ adds = [
     'CONFIG_PACKAGE_socat=y',
     'CONFIG_PACKAGE_dufs=y',
     'CONFIG_PACKAGE_filebrowser-quantum=y',
+    'CONFIG_PACKAGE_sqm-scripts=y',
+    'CONFIG_PACKAGE_luci-app-sqm=y',
+    'CONFIG_PACKAGE_tc-tiny=y',
 ]
 for a in adds:
     if a not in s:
@@ -388,12 +450,9 @@ exit 0
 
 write(SK / 'black/96_alphawrt_filebrowser', '''#!/bin/sh
 # SPDX-License-Identifier: GPL-2.0-only
-# Prefer the packaged FileBrowser Quantum on :5000; stop old dufs from claiming it.
+# Enable the packaged FileBrowser Quantum on :5000; leave dufs enabled for /dav/ WebDAV.
 if [ -x /opt/filebrowser/filebrowser ]; then
 	mkdir -p /mnt/usb
-	uci -q set dufs.config.enabled='0'
-	uci -q commit dufs
-	/etc/init.d/dufs disable >/dev/null 2>&1 || true
 	/etc/init.d/filebrowser enable >/dev/null 2>&1 || true
 fi
 exit 0

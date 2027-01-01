@@ -1,0 +1,7 @@
+#!/bin/sh
+# After SQM's 11-sqm restarts on WAN ifup, re-apply RPS/XPS for cake_mq.
+[ "$ACTION" = "ifup" ] || exit 0
+case "$INTERFACE $DEVICE" in
+	*wan*|*pppoe*|*pon*) /usr/local/bin/sqm-tune.sh >/dev/null 2>&1 ;;
+esac
+exit 0
