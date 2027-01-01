@@ -12,7 +12,6 @@ import { update } from '../lib/update.js';
 import { save } from '../lib/apply.js';
 import line from '../lib/line.js';
 import { trafficChart, mbps } from '../lib/chart.js';
-import { usage } from '../lib/stats.js';
 
 const SETUP = '#/setup';
 const setupLink = () => h('a', { href: SETUP, class: 'btn btn-sm btn-warning' }, 'Open Quick Setup');
@@ -26,136 +25,6 @@ function iptv() {
 
 const fmtDbm = nw => { const d = line.dbm(nw); return d == null ? 'No light' : `${d < 0 ? '−' : '+'}${Math.abs(d).toFixed(1)} dBm`; };
 
-
-/* Home v3: scoped dashboard styling (uses the existing DaisyUI theme variables, no external assets) */
-const HOME_CSS = `
-.aw-space { position:fixed; inset:0; z-index:0; pointer-events:none; background:linear-gradient(180deg,#eef4ff 0%,#f7f2ff 42%,#f2f8ff 100%); }
-main > .aw-space ~ * { position:relative; z-index:1; }
-.aw-kicker { font-size:.64rem; letter-spacing:.14em; text-transform:uppercase; opacity:1; font-weight:600; margin-bottom:.15rem; color:#3b82f6; }
-.aw-header-title { color:#0f2557 !important; text-shadow:none; }
-.aw-widget-btn { color:#1d4ed8 !important; border:1px solid #bfdbfe !important; background:rgba(255,255,255,.88) !important; border-radius:999px !important; backdrop-filter:blur(8px); }
-.aw-widget-btn:hover { background:#eff6ff !important; }
-.aw-muted { opacity:1; color:#64748b; }
-.aw-hero { position:relative; border:1px solid #bcd7ff; border-radius:1.55rem; overflow:hidden; background:linear-gradient(140deg,#dceeff 0%,#ebf6ff 45%,#c9e8ff 100%); box-shadow:0 18px 38px -24px rgba(37,99,235,.45); color:#0b2a66; }
-.aw-hero-art { position:absolute; right:0; bottom:0; width:55%; height:100%; pointer-events:none; display:block; }
-.aw-hero-content { position:relative; z-index:1; padding:1.05rem 1rem .85rem; max-width:67%; display:flex; flex-direction:column; gap:.35rem; }
-@media (min-width:640px) { .aw-hero-content { padding:1.35rem 1.4rem 1rem; max-width:62%; } }
-.aw-hero-eyebrow { font-size:.64rem; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:#2563eb; }
-.aw-hero-title { font-size:clamp(1.25rem, 5.4vw, 1.8rem); line-height:1.13; font-weight:800; letter-spacing:-.025em; color:#0b2a66; }
-.aw-hero-text { font-size:.8rem; line-height:1.35; color:#1e3a8a; opacity:.8; }
-.aw-hero-strip { position:relative; z-index:1; display:flex; flex-wrap:wrap; gap:.35rem .45rem; padding:.55rem .75rem .65rem; background:rgba(255,255,255,.58); border-top:1px solid rgba(191,219,254,.85); backdrop-filter:blur(6px); }
-.aw-pill { display:inline-flex; align-items:center; gap:.3rem; padding:.2rem .5rem; border-radius:999px; background:rgba(255,255,255,.82); border:1px solid rgba(191,219,254,.9); font-size:.66rem; font-weight:600; color:#1e3a8a; white-space:nowrap; }
-.aw-pill b { font-weight:700; color:#0f2557; }
-.aw-dot { width:.45rem; height:.45rem; border-radius:999px; display:inline-block; flex:none; }
-.aw-dot-ok { background:#22c55e; color:#22c55e; }
-.aw-dot-bad { background:#ef4444; color:#ef4444; }
-.aw-dot-warn { background:#f59e0b; color:#f59e0b; }
-.aw-dot-off { background:#94a3b8; color:#94a3b8; opacity:.6; }
-.aw-cards { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:.65rem; align-items:stretch; }
-.aw-half { grid-column:span 3; }
-.aw-third { grid-column:span 2; }
-.aw-full { grid-column:span 6; }
-.aw-cards > .card { grid-column:1 / -1; }
-.aw-card { background:rgba(255,255,255,.94); border:1px solid #e2e8f0; border-radius:1.2rem; box-shadow:0 12px 28px -20px rgba(37,99,235,.4); display:flex; flex-direction:column; min-width:0; overflow:hidden; color:#0f2557; }
-.aw-card a { color:#2563eb !important; }
-.aw-card .text-primary { color:#2563eb !important; }
-.aw-card .text-error { color:#dc2626 !important; }
-.aw-card h2 { color:#0f2557; }
-.aw-card-pad { padding:1rem; }
-.aw-card-head { display:flex; align-items:center; gap:.5rem; padding:.7rem .7rem .1rem; }
-.aw-icon-tile { width:2rem; height:2rem; border-radius:.7rem; display:grid; place-items:center; flex:none; color:#2563eb; background:#dbeafe; }
-.aw-card-title { flex:1; font-size:.84rem; font-weight:700; letter-spacing:-.01em; color:#0f2557; }
-.aw-card-body { padding:.35rem .7rem .65rem; flex:1; display:flex; flex-direction:column; gap:.4rem; }
-.aw-card-foot { padding:0 .7rem .65rem; display:flex; justify-content:flex-end; margin-top:auto; }
-.aw-card-foot a { font-size:.74rem !important; font-weight:600; }
-.aw-card .progress { height:.42rem; border-radius:999px; background:#e2e8f0; }
-.aw-card .progress-primary { color:#2563eb; }
-.aw-tile-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.4rem; }
-.aw-tile { background:rgba(255,255,255,.7); border-radius:.75rem; padding:.45rem .5rem; display:flex; flex-direction:column; gap:.1rem; min-width:0; }
-.aw-tile-value { font-size:.88rem; font-weight:750; white-space:nowrap; color:#0f2557; }
-.aw-metric-label { font-size:.58rem; text-transform:uppercase; letter-spacing:.06em; color:#64748b; font-weight:600; }
-.aw-metric-row { display:flex; align-items:baseline; gap:.4rem; }
-.aw-metric-big { font-size:1.55rem; line-height:1.05; font-weight:800; letter-spacing:-.03em; color:#0f2557; white-space:nowrap; }
-.aw-stack { display:flex; flex-direction:column; gap:.35rem; }
-.aw-card .aw-service-sub { color:#64748b; font-size:.66rem; }
-.aw-meter { display:flex; flex-direction:column; gap:.18rem; }
-.aw-meter-head { display:flex; justify-content:space-between; gap:.5rem; font-size:.7rem; color:#334155; }
-.aw-meter-track { height:.42rem; border-radius:999px; background:#e2e8f0; overflow:hidden; }
-.aw-meter-fill { height:100%; border-radius:999px; background:linear-gradient(90deg,#22c55e,#16a34a); }
-.aw-chip-row { display:flex; flex-wrap:wrap; gap:.3rem; }
-.aw-chip { display:inline-flex; align-items:center; gap:.28rem; padding:.2rem .45rem; border-radius:999px; background:#f1f5f9; font-size:.66rem; font-weight:500; white-space:nowrap; color:#334155; }
-.aw-chip-on { background:#ecfdf5; color:#047857; }
-.aw-band-list { display:flex; flex-direction:column; gap:.3rem; }
-.aw-band-row { display:flex; align-items:center; gap:.45rem; padding:.35rem .45rem; border-radius:.65rem; background:rgba(255,255,255,.6); }
-.aw-band-name { font-weight:600; font-size:.78rem; color:#0f2557; }
-.aw-band-count { display:flex; align-items:baseline; gap:.2rem; white-space:nowrap; }
-.aw-band-count strong { font-size:.95rem; color:#0f2557; }
-.aw-device-list { display:flex; flex-direction:column; gap:.1rem; }
-.aw-device-row { display:flex; align-items:center; gap:.4rem; padding:.3rem 0; border-top:1px solid #e2e8f0; font-size:.76rem; }
-.aw-device-row:first-child { border-top:0; }
-.aw-links { display:flex; flex-wrap:wrap; gap:.35rem .45rem; padding:.1rem .15rem 0; font-size:.74rem; }
-.aw-links a { display:inline-flex; align-items:center; gap:.25rem; padding:.2rem .5rem; border-radius:999px; background:rgba(255,255,255,.85); color:#334155; border:1px solid #dbeafe; text-decoration:none; }
-.aw-refresh-row { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.5rem; padding:.55rem .65rem; margin-bottom:.55rem; border:1px solid #dbeafe; border-radius:.9rem; background:#f8fbff; }
-.aw-refresh-label { font-size:.7rem; color:#64748b; margin-top:.1rem; }
-.aw-refresh-btns { display:flex; gap:.25rem; }
-.aw-refresh-btns .btn { min-width:2.1rem; }
-.aw-widget-list { display:flex; flex-direction:column; gap:0; max-height:48vh; overflow-y:auto; padding-right:.15rem; }
-.aw-widget-row { display:flex; align-items:flex-start; justify-content:space-between; gap:.5rem; padding:.35rem 0; border-bottom:1px solid #e2e8f0; }
-.aw-widget-row:last-child { border-bottom:0; }
-.aw-widget-main { flex:1; min-width:0; }
-.aw-widget-move { display:flex; flex-direction:column; gap:.15rem; flex:none; }
-.aw-widget-move .btn { width:1.7rem; height:1.7rem; min-height:0; padding:0; }
-.aw-up { transform:rotate(-90deg); }
-.aw-down { transform:rotate(90deg); }
-.aw-kv { display:flex; justify-content:space-between; align-items:baseline; gap:.5rem; font-size:.72rem; padding:.12rem 0; color:#0f2557; }
-.aw-kv span:first-child { color:#64748b; flex:none; }
-.aw-kv span:last-child { font-weight:600; text-align:right; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.aw-cpu-row { display:flex; align-items:center; justify-content:space-between; gap:.4rem; }
-.aw-spark { width:5.2rem; height:2.5rem; overflow:visible; flex:none; }
-.aw-bars { display:flex; align-items:flex-end; gap:.16rem; height:2.2rem; flex:none; width:4.4rem; }
-.aw-bars span { flex:1; border-radius:.2rem .2rem 0 0; background:linear-gradient(180deg,#c084fc,#7c3aed); min-height:12%; }
-.aw-pihole-bars { width:100%; height:2rem; align-items:flex-end; display:flex; gap:.16rem; }
-.aw-pihole-bars span { flex:1; border-radius:.2rem .2rem 0 0; background:linear-gradient(180deg,#60a5fa,#2563eb); min-height:10%; }
-.aw-gauges { display:flex; justify-content:space-around; align-items:center; gap:.5rem; padding:.1rem 0 .25rem; }
-.aw-speed-side { display:flex; flex-direction:column; align-items:center; gap:.08rem; flex:1; min-width:0; }
-.aw-speed-val { font-size:1.85rem; line-height:1; font-weight:800; letter-spacing:-.03em; color:#0f2557; }
-.aw-speed-unit { font-size:.68rem; color:#64748b; }
-.aw-speed-label { font-size:.74rem; font-weight:700; margin-top:.15rem; }
-.aw-speed-down .aw-speed-label { color:#2563eb; }
-.aw-speed-up .aw-speed-label { color:#ea580c; }
-.aw-go { width:4.9rem; height:4.9rem; border:0; padding:0; cursor:pointer; font-family:inherit; border-radius:50%; background:linear-gradient(135deg,#2563eb,#1d9bf0); color:#fff !important; display:grid; place-items:center; font-weight:800; font-size:1.05rem; letter-spacing:.04em; text-decoration:none; box-shadow:0 0 0 8px rgba(59,130,246,.16), 0 12px 24px -10px rgba(37,99,235,.8); flex:none; }
-.aw-go:hover { filter:brightness(1.06); }
-.aw-card dl { margin:0; }
-.aw-cpu { background:linear-gradient(135deg,#f3f8ff,#dbeafe); border-color:#bfdbfe; }
-.aw-mem { background:linear-gradient(135deg,#f4fdf6,#dcfce7); border-color:#bbf7d0; }
-.aw-wifi { background:linear-gradient(135deg,#fcf7ff,#f3e8ff); border-color:#e9d5ff; }
-.aw-dev { background:linear-gradient(135deg,#fff9f2,#ffedd5); border-color:#fed7aa; }
-.aw-speed { background:linear-gradient(135deg,#eef4ff 0%,#f4efff 55%,#fff3df 100%); border-color:#dbeafe; }
-.aw-fibre { background:linear-gradient(135deg,#f2fdf5,#dcfce7); border-color:#bbf7d0; }
-.aw-storage { background:linear-gradient(135deg,#f3f8ff,#e0f2fe); border-color:#bae6fd; }
-.aw-network { background:linear-gradient(135deg,#f5f7ff,#e0e7ff); border-color:#c7d2fe; }
-.aw-pihole { background:linear-gradient(135deg,#f7fbff,#e0f2fe); border-color:#bae6fd; }
-.aw-cpu .aw-icon-tile { color:#2563eb; background:#bfdbfe; }
-.aw-mem .aw-icon-tile { color:#16a34a; background:#bbf7d0; }
-.aw-wifi .aw-icon-tile { color:#7c3aed; background:#e9d5ff; }
-.aw-dev .aw-icon-tile { color:#ea580c; background:#fed7aa; }
-.aw-fibre .aw-icon-tile { color:#16a34a; background:#bbf7d0; }
-.aw-storage .aw-icon-tile { color:#0284c7; background:#bae6fd; }
-.aw-network .aw-icon-tile { color:#4f46e5; background:#c7d2fe; }
-.aw-pihole .aw-icon-tile { color:#2563eb; background:#bfdbfe; }
-.aw-speed .aw-icon-tile { color:#f97316; background:#ffedd5; }
-.aw-third .aw-card-head { padding:.55rem .55rem .05rem; gap:.35rem; }
-.aw-third .aw-card-title { font-size:.72rem; }
-.aw-third .aw-icon-tile { width:1.65rem; height:1.65rem; border-radius:.55rem; }
-.aw-third .aw-card-body { padding:.25rem .55rem .55rem; gap:.15rem; }
-.aw-third .aw-service-sub { font-size:.58rem; }
-.aw-compact-val { font-size:.78rem; font-weight:750; color:#0f2557; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; line-height:1.25; }
-.aw-half .aw-card-body { padding:.3rem .65rem .6rem; }
-.aw-card[role="link"] { cursor:pointer; transition:transform .12s ease, box-shadow .12s ease; }
-.aw-card[role="link"]:hover { transform:translateY(-1px); box-shadow:0 16px 30px -20px rgba(37,99,235,.55); }
-.aw-card[role="link"]:active { transform:scale(.99); }
-.aw-card[role="link"]:focus-visible { outline:2px solid #3b82f6; outline-offset:2px; }
-`;
 
 function awCard(ic, title, status, body, link, extraClass = '', href = null) {
 	const target = href || (link && link[1]);
@@ -179,26 +48,27 @@ function awCard(ic, title, status, body, link, extraClass = '', href = null) {
 
 const WIDGETS = [
 	[ 'box', 'CPU & Memory', 'CPU usage, memory use, load and SoC temperature' ],
-	[ 'wifi', 'Wi-Fi', 'Bands, clients, channel and width' ],
-	[ 'devices', 'Connected', 'Connected device count and names' ],
-	[ 'speed', 'Speed test', 'Last or running Speedtest.net result' ],
+	[ 'wifi', 'Wi-Fi', 'Bands, real associated clients, channel and width' ],
+	[ 'devices', 'Connected', 'DHCP leases and associated Wi-Fi clients' ],
 	[ 'network', 'Network details', 'WAN IPv4/IPv6, ISP and uptime' ],
-	[ 'storage', 'Storage', 'Overlay flash, RAM tmpfs and swap' ],
+	[ 'speed', 'Speed test', 'Last or running Speedtest.net result' ],
 	[ 'fibre', 'Fibre / Network status', 'GPON link, Rx/Tx, optics and Internet' ],
 	[ 'pihole', 'Pi-hole', 'Blocking status, 24 h queries and blocked stats' ],
-	[ 'firmware', 'Firmware', 'AlphaWRT version, kernel, boot bank and updates' ],
 	[ 'vpn', 'VPN', 'WireGuard and Tailscale status' ],
+	[ 'security', 'Security', 'SYN proxy and hotspot guard' ],
+	[ 'storage', 'Storage', 'Overlay flash, RAM tmpfs, swap and USB' ],
 	[ 'homelab', 'Services', 'Home lab services, SSH and NTP' ],
 	[ 'mesh', 'Mesh', 'Mesh state, role and clients' ],
 	[ 'cwmp', 'ISP / TR-069', 'Read-only ISP management client' ],
-	[ 'security', 'Security', 'SYN proxy and hotspot guard' ]
+	[ 'firmware', 'Firmware', 'AlphaWRT version, kernel, boot bank and updates' ],
+	[ 'aito', 'AITO Intelligence', 'Read-only AITO insights, advisories and forecast status' ]
 ];
 
 function awKv(label, value) {
 	return h('div', { class: 'aw-kv' }, h('span', {}, label), h('span', {}, value ?? '—'));
 }
 
-function awSpark(points, color = '#2563eb') {
+function awSpark(points, color = 'var(--aw-download)') {
 	const vals = (points && points.length ? points : [ 0, 0 ]).map(v => Math.max(0, Math.min(100, Number(v) || 0)));
 	const w = 110, h = 44, max = Math.max(10, ...vals) * 1.15;
 	const coords = vals.map((v, i) => [ (i / Math.max(1, vals.length - 1)) * w, h - (v / max) * (h - 4) - 2 ]);
@@ -210,7 +80,8 @@ function awSpark(points, color = '#2563eb') {
 }
 
 function awBars(values, cls = 'aw-bars') {
-	const vals = (values && values.length ? values : [ 30, 50, 70, 85, 100 ]).map(v => Math.max(0, Number(v) || 0));
+	const vals = (values || []).map(v => Math.max(0, Number(v) || 0));
+	if (!vals.length) return h('div', { class: cls });
 	const max = Math.max(1, ...vals);
 	return h('div', { class: cls }, vals.map(v => h('span', { style: `height:${Math.max(12, Math.round(v / max * 100))}%` })));
 }
@@ -218,22 +89,58 @@ function awBars(values, cls = 'aw-bars') {
 
 function awHeroArt() {
 	const t = document.createElement('template');
-	t.innerHTML = `<svg class="aw-hero-art" viewBox="0 0 220 150" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
-		<circle cx="184" cy="26" r="18" fill="#fef3c7" opacity=".9"/>
-		<path d="M0 116 Q45 86 95 108 T220 98 L220 150 L0 150 Z" fill="#86efac"/>
-		<path d="M0 132 Q60 112 120 126 T220 120 L220 150 L0 150 Z" fill="#4ade80"/>
-		<rect x="112" y="70" width="84" height="58" rx="3" fill="#fff7ed" stroke="#dbeafe"/>
-		<path d="M103 73 L154 34 L205 73 Z" fill="#3b4a8a"/>
-		<rect x="126" y="86" width="18" height="18" rx="2" fill="#fde68a" stroke="#f59e0b"/>
-		<rect x="162" y="86" width="18" height="18" rx="2" fill="#fde68a" stroke="#f59e0b"/>
-		<rect x="146" y="106" width="16" height="22" rx="2" fill="#c2410c"/>
-		<rect x="80" y="96" width="10" height="32" fill="#92400e"/>
-		<circle cx="85" cy="84" r="20" fill="#22c55e"/>
-		<circle cx="66" cy="96" r="13" fill="#16a34a"/>
-		<circle cx="188" cy="94" r="16" fill="#16a34a"/>
-		<path d="M20 148 Q70 132 120 142 T220 136 L220 150 L20 150 Z" fill="#22c55e" opacity=".7"/>
+	t.innerHTML = `<svg class="aw-hero-art cg-tower-art" viewBox="0 0 260 160" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+		<g class="cg-tower-line">
+			<path d="M18 34h42l12 12h34M18 126h38l14-14h36M226 92h-24l-12 12h-18M204 38h-36l-10 10"/>
+			<circle class="cg-tower-node" cx="18" cy="34" r="2.2"/><circle class="cg-tower-node" cx="18" cy="126" r="2.2"/>
+			<circle class="cg-tower-node" cx="226" cy="92" r="2.2"/><circle class="cg-tower-node" cx="204" cy="38" r="2.2"/>
+		</g>
+		<g class="cg-tower-signal">
+			<path d="M158 30c16 8 25 22 25 39"/><path d="M168 20c24 12 38 34 38 60"/><path d="M178 10c32 17 51 46 51 80"/>
+			<path d="M92 38c-10 8-16 19-16 31"/><path d="M82 26c-16 12-25 29-25 47"/>
+		</g>
+		<g>
+			<path class="cg-tower-body" d="M112 146 L118 68 Q120 50 132 40 L139 35 L146 40 Q158 50 160 68 L166 146 Z"/>
+			<path class="cg-tower-base" d="M86 154 Q139 139 192 154 L202 160 H76 Z"/>
+			<path class="cg-tower-line" d="M132 40V26M146 40V26M132 26h14"/>
+			<rect class="cg-tower-led" x="125" y="58" width="4" height="17" rx="2"/>
+			<rect class="cg-tower-led" x="133" y="52" width="4" height="23" rx="2"/>
+			<rect class="cg-tower-led" x="141" y="58" width="4" height="17" rx="2"/>
+			<rect class="cg-tower-led" x="149" y="64" width="4" height="11" rx="2"/>
+			<path class="cg-tower-led" d="M137 154v-7h5v7z" opacity=".85"/>
+			<path class="cg-tower-line" d="M114 104h50M112 118h54"/>
+			<circle class="cg-tower-led" cx="139" cy="35" r="2.5"/>
+		</g>
 	</svg>`;
 	return t.content.firstElementChild;
+}
+
+const AITO_PATHS = {
+	insights: '/mnt/usb/.aito/insights-latest.json',
+	advisories: '/mnt/usb/.aito/advisories-latest.json',
+	phase5: '/mnt/usb/.aito/phase5/phase5-report.json'
+};
+const AITO_FALLBACK = '/opt/aito/data/phase5/phase5-report.json';
+
+async function readAitoJson(path) {
+	const r = await maybe('file', 'read', { path }, null);
+	if (!r || typeof r.data !== 'string' || !r.data) return { error: 'unavailable', path };
+	try { return { data: JSON.parse(r.data), path }; }
+	catch (e) { return { error: 'invalid JSON', path }; }
+}
+
+async function loadAito() {
+	const [ i, a, p ] = await Promise.all([
+		readAitoJson(AITO_PATHS.insights),
+		readAitoJson(AITO_PATHS.advisories),
+		readAitoJson(AITO_PATHS.phase5)
+	]);
+	let ph = p;
+	if (ph.error) {
+		const fb = await readAitoJson(AITO_FALLBACK);
+		if (!fb.error) ph = { data: fb.data, path: AITO_FALLBACK };
+	}
+	return { insights: i, advisories: a, phase5: ph, fetched: Date.now() };
 }
 
 export default {
@@ -278,6 +185,7 @@ export default {
 		const order = [ ...savedOrder.filter(k => WIDGETS.some(w => w[0] == k)), ...WIDGETS.map(w => w[0]).filter(k => !savedOrder.includes(k)) ];
 		const prefs = Object.fromEntries(WIDGETS.map(([ k ]) => [ k, uci.get('alphawrt', 'home', k) != '0' ]));
 		let cpuPrev = null, cpuPct = 0, cpuHist = [];
+		let pollN = 0, mounts = null, aito = null;
 		let refresh = Math.min(5, Math.max(1, parseInt(uci.get('alphawrt', 'home', 'refresh'), 10) || 5));
 		this._refresh = refresh;
 		const toggles = WIDGETS.map(([ key, label, hint ]) => ({ key, label, hint, el: toggle(label, prefs[key], hint) }));
@@ -374,8 +282,8 @@ export default {
 			[ [ 'Done', 'btn-primary', true ] ]) }, icon('system'), 'Widgets');
 
 		const banner = h('div', { class: 'space-y-3' }), traffic = this.traffic(), cards = h('div', { class: 'aw-cards' }), foot = h('div');
+		main.classList.add('cg-home');
 		main.append(
-			h('style', {}, HOME_CSS),
 			h('div', { class: 'aw-space', 'aria-hidden': 'true' }),
 			h('header', { class: 'flex flex-wrap items-end justify-between gap-3 pb-1' },
 				h('div', { class: 'min-w-0' },
@@ -389,9 +297,11 @@ export default {
 		const tick = async () => {
 			if (built && buildPoll++ % Math.max(1, Math.round(15 / refresh)) === 0)
 				fetch('/alphawrt/build.txt', { cache: 'no-store' }).then(r => r.ok ? r.text() : '').then(id => { if (id.trim() && id.trim() !== built) location.reload(); }).catch(() => {});
+			const slowDue = pollN++ % Math.max(1, Math.round(60 / refresh)) === 0;
+			const slowP = slowDue ? Promise.all([ maybe('luci', 'getMountPoints', {}, null), loadAito() ]) : Promise.resolve(null);
 			const [ mode, port ] = line.mode();
 			const wifiIfaces = uci.sections('wireless', 'wifi-iface').filter(w => w.wds != '1' && w.ifname != 'bh0');
-			const [ st, ln, ifaces, leases, wstatus, sys, pon, dev, pi, hb, piStats, banks, mesh, homelab, wg, ts, speed, cwmp, syn, anti, netdevs, tempRaw, cpuRaw ] = await Promise.all([
+			const [ st, ln, ifaces, leases, wstatus, sys, pon, dev, pi, hb, piStats, banks, mesh, homelab, wg, ts, speed, cwmp, syn, anti, netdevs, tempRaw, cpuRaw, slowRes ] = await Promise.all([
 				maybe('alphawrt.fibre', 'status').then(r => r.status || {}),
 				line.load(),
 				maybe('network.interface', 'dump').then(r => r.interface || []),
@@ -414,9 +324,12 @@ export default {
 				prefs.security ? maybe('alphawrt-antitether', 'status', {}, null) : null,
 				prefs.network ? maybe('luci-rpc', 'getNetworkDevices', {}, {}) : null,
 				maybe('file', 'read', { path: '/sys/class/thermal/thermal_zone0/temp' }, null),
-				maybe('alphawrt', 'cpu', {}, null)
+				maybe('alphawrt', 'cpu', {}, null),
+				slowP
 			]);
+			if (slowRes) { mounts = slowRes[0]; aito = slowRes[1]; }
 			const tempC = tempRaw && typeof tempRaw.data === 'string' && !Number.isNaN(Number(tempRaw.data)) ? Math.round(Number(tempRaw.data) / 1000) : null;
+			const load = Array.isArray(sys?.load) ? sys.load.map(l => (l / 65536).toFixed(2)).join(' / ') : '';
 			const cpuVals = Array.isArray(cpuRaw?.cpu) ? cpuRaw.cpu : [];
 			if (cpuVals.length > 1 && cpuVals[0]?.length >= 2) {
 				if (cpuPrev && cpuPrev.length == cpuVals.length && cpuPrev[0]?.length >= 2) {
@@ -452,7 +365,7 @@ export default {
 				banner.replaceChildren(this.apBanner(ap), this.unsafe(open, []));
 				const apCards = [
 					this.apCard(ap, ifaces.find(i => i.interface == 'lan')),
-					wifiIfaces.length > 0 && this.wifi(mode, wifiIfaces, assoc),
+					wifiIfaces.length > 0 && this.wifi(mode, wifiIfaces, assoc, wstatus),
 					this.devices(mode, port, leases, wifiMacs)
 				].filter(Boolean);
 				apCards[0]?.classList.add('aw-span-2');
@@ -465,11 +378,11 @@ export default {
 			banner.replaceChildren(this.connection(v, mode, port, dev, ifaces, wan, wanUp, st, ln, isp, pon, phone, hb),
 				this.lanMoved() || this.unsafe(open, wifiIfaces) || (v.level == 'ok' && sn ? alert('warn', sn.title, 'The ISP can block a box it doesn’t recognise.', setupLink()) : ''));
 			const cardMap = {
-				box: prefs.box ? [ this.cpuCard(cpuPct, Math.max(0, cpuVals.length - 1), board, cpuHist), this.memoryCard(sys) ] : null,
+				box: prefs.box ? [ this.cpuCard(cpuPct, Math.max(0, cpuVals.length - 1), board, cpuHist, tempC, load), this.memoryCard(sys) ] : null,
 				fibre: prefs.fibre && mode != 'router' && this.fibreCard(st, wanUp),
-				wifi: prefs.wifi && wifiIfaces.length > 0 && this.wifi(mode, wifiIfaces, assoc),
+				wifi: prefs.wifi && wifiIfaces.length > 0 && this.wifi(mode, wifiIfaces, assoc, wstatus),
 				devices: prefs.devices && this.devices(mode, port, leases, wifiMacs),
-				storage: prefs.storage && this.storageCard(sys),
+				storage: prefs.storage && this.storageCard(sys, mounts),
 				pihole: prefs.pihole && this.piholeCard(pi, piStats),
 				network: prefs.network && this.networkCard(mode, ifaces, wan, wanUp, netdevs, isp),
 				firmware: prefs.firmware && this.firmwareCard(board, sys, banks, fresh),
@@ -478,6 +391,7 @@ export default {
 				mesh: prefs.mesh && this.meshCard(mesh),
 				cwmp: prefs.cwmp && this.cwmpCard(cwmp),
 				security: prefs.security && this.securityCard(syn, anti),
+				aito: prefs.aito && this.aitoCard(aito),
 				speed: prefs.speed && this.speedCard(speed)
 			};
 			cards.replaceChildren(...order.flatMap(key => {
@@ -498,31 +412,57 @@ export default {
 	 */
 	traffic() {
 		const stepOf = () => Math.max(1, Math.min(5, Number(this._refresh) || 5));
-		let view = '24h', hover = false, live = [], hist = { step: 61, points: [] }, n = 0, wan = null;
-		const chart = h('div'), head = h('div', { class: 'flex flex-wrap items-center gap-x-4 gap-y-1' });
-		const el = h('section', { class: 'aw-card aw-card-pad aw-wide hidden', role: 'link', tabindex: '0', 'aria-label': 'Network traffic details' }, h('div', { class: 'gap-1 flex flex-col flex-1' }, head, chart));
+		let view = '24h', hover = false, live = [], hist = { step: 61, points: [] }, n = 0, wan = null, chartEl = null;
+		const chart = h('div', { class: 'cg-chart-host' });
+		const dl = h('span', { class: 'cg-readout cg-dl' }, '? ?');
+		const ul = h('span', { class: 'cg-readout cg-ul' }, '? ?');
+		const ids = [ 'live', '1h', '6h', '24h' ];
+		const buttons = [ [ 'live', 'LIVE' ], [ '1h', '1H' ], [ '6h', '6H' ], [ '24h', '24H' ] ].map(([ id, label ]) => h('button', {
+			type: 'button', class: `btn btn-xs join-item cg-range-btn ${view == id ? 'btn-active' : 'btn-ghost'}`,
+			'aria-pressed': String(view == id), onclick: e => { e.stopPropagation(); view = id; draw(); }
+		}, label));
+		const head = h('div', { class: 'cg-traffic-head' },
+			h('h2', { class: 'cg-traffic-title' }, 'Network Traffic'),
+			h('div', { class: 'cg-traffic-legend' }, dl, ul),
+			h('span', { class: 'flex-1' }),
+			h('div', { class: 'join cg-range', role: 'group', 'aria-label': 'Traffic time range' }, buttons),
+			h('a', { href: '#/devices', class: 'link link-hover text-sm' }, 'Who\'s using it'));
+		const el = h('section', { class: 'aw-card aw-card-pad aw-wide hidden cg-traffic-card', role: 'link', tabindex: '0', 'aria-label': 'Network traffic details' },
+			h('div', { class: 'gap-1 flex flex-col flex-1' }, head, chart,
+				h('p', { class: 'aw-service-sub' }, 'PON physical port (pon0) counters: includes all PON traffic, not PPPoE only.')));
 		el.addEventListener('click', e => { if (e.target.closest?.('a,button,input,select,textarea,label')) return; location.hash = '#/devices'; });
 		el.addEventListener('keydown', e => { if (e.key == 'Enter' || e.key == ' ') { e.preventDefault(); location.hash = '#/devices'; } });
 		chart.addEventListener('pointerenter', () => { hover = true; });
 		chart.addEventListener('pointerleave', () => { hover = false; });
-		const pick = (id, label) => h('button', { type: 'button', class: `btn btn-xs join-item ${view == id ? 'btn-active' : 'btn-ghost'}`,
-			'aria-pressed': String(view == id), onclick: () => { view = id; draw(); } }, label);
 		const draw = () => {
 			const t = Date.now() / 1000, step = stepOf(), LIVE = Math.max(20, Math.round(300 / step));
-			head.replaceChildren(
-				h('h2', { class: 'font-bold' }, 'Network Traffic'),
-				h('span', { class: 'flex gap-3 text-sm tabular-nums' },
-					h('span', { class: 'text-primary font-medium' }, '↓ ', mbps(wan?.[0])), h('span', { class: 'opacity-70' }, '↑ ', mbps(wan?.[1]))),
-				h('span', { class: 'flex-1' }),
-				h('a', { href: '#/devices', class: 'link link-hover text-sm text-primary' }, 'Who’s using it'),
-				h('div', { class: 'join' }, pick('24h', '24 h'), pick('live', 'Live')));
-			chart.replaceChildren(view == 'live'
-				? trafficChart(live, step, { from: t - LIVE * step, to: t })
-				: hist.points.length < 2 ? h('p', { class: 'text-sm opacity-70 py-8 text-center' }, 'The 24 h graph fills in a point a minute from when the box started.')
-				: trafficChart(hist.points, hist.step, { from: Math.max(hist.points[0][0], t - 86400), to: t, avg: 300 }));
+			buttons.forEach((b, i) => {
+				const on = ids[i] == view;
+				b.classList.toggle('btn-active', on);
+				b.classList.toggle('btn-ghost', !on);
+				b.setAttribute('aria-pressed', String(on));
+			});
+			dl.textContent = `? ${mbps(wan?.[0])}`;
+			ul.textContent = `? ${mbps(wan?.[1])}`;
+			let raw, histStep, opts, emptyText;
+			if (view == 'live') {
+				raw = live; histStep = step; opts = { from: t - LIVE * step, to: t };
+				emptyText = 'Waiting for live traffic samples...';
+			} else {
+				const range = { '1h': [ 3600, 60 ], '6h': [ 21600, 180 ], '24h': [ 86400, 300 ] }[view];
+				raw = hist.points; histStep = hist.step;
+				opts = { from: Math.max((hist.points[0]?.[0] ?? t - range[0]), t - range[0]), to: t, avg: range[1] };
+				emptyText = 'History fills one point a minute after boot; no data for this range yet.';
+			}
+			if (!raw || raw.length < 2) {
+				chartEl = null;
+				chart.replaceChildren(h('p', { class: 'text-sm py-8 text-center aw-service-sub' }, emptyText));
+				return;
+			}
+			if (chartEl && chart.firstChild === chartEl) chartEl.update(raw, histStep, opts);
+			else { chartEl = trafficChart(raw, histStep, opts); chart.replaceChildren(chartEl); }
 		};
 		const tick = async mode => {
-			/* no internet of its own in bridge and AP modes (the main box's Mesh page has each AP's traffic) */
 			if (mode == 'bridge' || mode == 'ap') return;
 			const r = await maybe('alphawrt.traffic', 'now', {}, null);
 			if (!r) return;
@@ -531,7 +471,6 @@ export default {
 			if (n++ % Math.max(1, Math.round(60 / step)) == 0) hist = await maybe('alphawrt.traffic', 'history', {}, hist);
 			wan = r.wan;
 			if (wan) live = [ ...live, [ Date.now() / 1000, ...wan ] ].slice(-LIVE);
-			/* don't pull the chart from under the pointer */
 			if (!hover) draw();
 		};
 		return { el, tick };
@@ -549,12 +488,16 @@ export default {
 		return awCard('fibre', 'Fibre', status, body, [ 'Fibre Details', '#/fibre' ], 'aw-half aw-fibre');
 	},
 
-	cpuCard(cpuPct, cores, board, cpuHist) {
-		const body = h('div', { class: 'aw-cpu-row' },
-			h('div', {},
-				h('div', { class: 'aw-metric-big' }, `${cpuPct}%`),
-				h('div', { class: 'aw-service-sub' }, `${cores || '—'} cores · ${board?.kernel || '—'}`)),
-			awSpark(cpuHist.length ? cpuHist : [ cpuPct, cpuPct ], '#2563eb'));
+	cpuCard(cpuPct, cores, board, cpuHist, tempC, load) {
+		const body = h('div', { class: 'aw-stack' },
+			h('div', { class: 'aw-cpu-row' },
+				h('div', {},
+					h('div', { class: 'aw-metric-big' }, `${cpuPct}%`),
+					h('div', { class: 'aw-service-sub' }, `${cores || '?'} cores ? ${board?.kernel || '?'}`)),
+				awSpark(cpuHist.length ? cpuHist : [ cpuPct, cpuPct ], 'var(--aw-download)')),
+			h('div', { class: 'aw-kv-grid' },
+				awKv('Load 1/5/15', load || '?'),
+				awKv('SoC temp', tempC == null ? '—' : `${tempC} °C`)));
 		return awCard('system', 'CPU Usage', null, body, null, 'aw-half aw-cpu', '#/system');
 	},
 
@@ -563,14 +506,15 @@ export default {
 		const total = mem.total || 0;
 		const used = total - (mem.available ?? mem.free ?? 0);
 		const pct = total ? Math.round(used / total * 100) : 0;
-		const body = h('div', {},
-			h('div', { class: 'aw-metric-big' }, `${Math.round(used / 1048576)} / ${Math.round(total / 1048576)} MB`),
+		const body = h('div', { class: 'aw-stack' },
+			h('div', { class: 'aw-metric-row' },
+				h('span', { class: 'aw-metric-big' }, `${Math.round(used / 1048576)} / ${Math.round(total / 1048576)} MB`),
+				h('span', { class: 'aw-service-sub' }, 'RAM')),
 			h('div', { class: 'aw-meter' },
-				h('div', { class: 'aw-meter-head' }, h('span', { class: 'aw-service-sub' }, `${pct}% used`), h('span', { class: 'aw-muted' }, '')),
+				h('div', { class: 'aw-meter-head' }, h('span', { class: 'aw-service-sub' }, `${pct}% used`), h('span', { class: 'aw-muted' }, total ? `swap: ${sys?.swap?.total ? Math.round((sys.swap.total - sys.swap.free) / 1024) + ' MB' : 'none'}` : '')),
 				h('div', { class: 'aw-meter-track' }, h('div', { class: 'aw-meter-fill', style: `width:${pct}%` }))));
 		return awCard('box', 'Memory', null, body, null, 'aw-half aw-mem', '#/system');
 	},
-
 	/* the quiet line under the tiles: mode, ad blocking, firmware, address */
 	links(mode, board, sys, pi, fresh) {
 		const lan = String(uci.get('network', 'lan', 'ipaddr') || '').split('/')[0];
@@ -641,6 +585,13 @@ export default {
 		const tv = iptv();
 		if (tv && !ifaces.some(i => i.interface == 'iptv'))
 			pills.push(pill('IPTV', `VLAN ${tv[1]}`, true));
+		const wan4 = wan?.['ipv4-address']?.[0]?.address;
+		const wan6 = ifaces.find(i => i.interface == 'wan6');
+		const wan6ip = wan6?.['ipv6-address']?.[0]?.address || wan6?.['ipv6-prefix']?.[0]?.address;
+		if (mode != 'bridge') {
+			pills.push(pill('IPv4', wan4 || (wanUp ? 'Up' : 'Down'), !!wan4 && wanUp));
+			pills.push(pill('IPv6', wan6ip ? 'Connected' : 'Unavailable', !!wan6ip));
+		}
 		if (mode != 'router') {
 			pills.push(pill('Rx', fmtDbm(st.bosa_rx_power_nw), line.dbm(st.bosa_rx_power_nw) != null));
 			if (line.dbm(st.bosa_rx_power_nw) != null && st.bosa_tx_power_nw != null)
@@ -667,47 +618,107 @@ export default {
 			pills.length > 0 && h('div', { class: 'aw-hero-strip' }, pills));
 	},
 
-	wifi(mode, ifaces, assoc) {
+	wifi(mode, ifaces, assoc, wstatus) {
 		const on = ifaces.map(w => w.disabled != '1' && uci.get('wireless', w.device, 'disabled') != '1');
 		const n = on.filter(Boolean).length;
-		const counts = ifaces.map((w, i) => `${(assoc[i]?.length || 0)}`).join(' + ');
-		const body = h('div', { class: 'aw-cpu-row' },
-			h('div', {},
-				h('div', { class: 'aw-metric-big' }, `${n} Band${n == 1 ? '' : 's'}`),
-				h('div', { class: 'aw-service-sub' }, `${counts || '0'} client${(counts.match(/\d+/g) || []).reduce((a, b) => a + Number(b), 0) == 1 ? '' : 's'}`)),
-			awBars([ 35, 50, 68, 84, 100 ], 'aw-bars'));
+		const totalClients = assoc.reduce((sum, list) => sum + (list?.length || 0), 0);
 		const bands = ifaces.map((w, i) => {
 			const radio = uci.get('wireless', w.device) || {};
-			return h('div', { class: 'aw-kv' },
-				h('span', {}, `${radio.band == '5g' ? '5 GHz' : '2.4 GHz'} · Ch ${radio.channel || 'auto'}`),
-				h('span', {}, on[i] ? `${assoc[i]?.length || 0} on` : 'Off'));
+			const clients = assoc[i] || [];
+			const sigs = clients.map(a => a.signal).filter(v => typeof v === 'number');
+			const avg = sigs.length ? Math.round(sigs.reduce((a, b) => a + b, 0) / sigs.length) : null;
+			const freq = radio.band == '5g' ? '5 GHz' : '2.4 GHz';
+			const live = wstatus?.[w.device]?.interfaces?.find(x => x.section == w['.name'])?.iwinfo;
+			const chan = live?.channel || radio.channel || 'auto';
+			const modeName = (radio.htmode || '').replace(/^([A-Z]+)(\d+)$/, '$1$2') || '';
+			return h('div', { class: 'aw-band-row' },
+				h('div', { class: 'aw-band-main' },
+					h('span', { class: `aw-dot ${on[i] ? 'aw-dot-ok' : 'aw-dot-off'}` }),
+					h('span', { class: 'aw-band-name' }, `${freq} - Ch ${chan}${modeName ? ' - ' + modeName : ''}`),
+					h('span', { class: 'aw-band-sub' }, on[i] ? ` - ${clients.length} client${clients.length == 1 ? '' : 's'}${avg == null ? '' : ' - ' + avg + ' dBm'}` : ' - Off')));
 		});
-		return awCard('wifi', 'Wi-Fi', null, h('div', { class: 'aw-stack' }, body, bands.length > 0 && h('div', {}, bands)), null, 'aw-half aw-wifi', '#/wifi');
+		const body = h('div', { class: 'aw-stack' },
+			h('div', { class: 'aw-metric-row' },
+				h('span', { class: 'aw-metric-big' }, String(totalClients)),
+				h('span', { class: 'aw-service-sub' }, `Wi-Fi clients - ${n} band${n == 1 ? '' : 's'} on`)),
+			bands.length > 0 && h('div', { class: 'aw-band-list' }, bands));
+		return awCard('wifi', 'Wi-Fi', null, body, null, 'aw-half aw-wifi', '#/wifi');
 	},
 
 	devices(mode, port, leases, wifiMacs) {
 		if (mode == 'bridge')
 			return awCard('devices', 'Connected', null, h('p', { class: 'aw-service-sub' }, `Your devices are on your own router. Only the router on ${portName(port)} talks to this box.`), null, 'aw-half aw-dev');
-		const total = mode == 'ap' ? wifiMacs.size : leases.length;
-		const names = leases.slice(0, 3).map(l => l.hostname || 'Unnamed device').join(' · ');
-		const body = h('div', {},
-			h('div', { class: 'aw-metric-big tabular-nums' }, total),
-			h('div', { class: 'aw-service-sub truncate' }, names || 'No devices'));
+		const wifiN = wifiMacs.size, leaseN = leases.length;
+		const names = leases.slice(0, 3).map(l => l.hostname || 'Unnamed device').join(' ? ');
+		const body = h('div', { class: 'aw-stack' },
+			h('div', { class: 'aw-metric-row' },
+				h('span', { class: 'aw-metric-big tabular-nums' }, String(mode == 'ap' ? wifiN : leaseN)),
+				h('span', { class: 'aw-service-sub' }, mode == 'ap' ? 'Wi-Fi clients' : 'DHCP leases')),
+			h('div', { class: 'aw-kv-grid' },
+				awKv('Wi-Fi clients', wifiN),
+				awKv('DHCP leases', leaseN)),
+			h('div', { class: 'aw-service-sub truncate' }, names || 'No leases'));
 		return awCard('devices', 'Connected', null, body, [ 'All devices', '#/devices' ], 'aw-half aw-dev');
 	},
 
-	storageCard(sys) {
+	storageCard(sys, mounts) {
 		const root = sys?.root || {}, tmp = sys?.tmp || {}, swap = sys?.swap || {};
 		const pct = (used, total) => total ? Math.max(0, Math.min(100, Math.round(used / total * 100))) : 0;
 		const mb = n => (n / 1024).toFixed(1);
+		const gb = n => (n / 1073741824).toFixed(1);
 		const rootUsed = root.used != null ? root.used : Math.max(0, (root.total || 0) - (root.avail || 0));
 		const rootP = pct(rootUsed, root.total);
-		const status = root.total ? badge(rootP < 85 ? 'ok' : rootP < 95 ? 'warn' : 'bad', `${rootP}%`) : null;
+		const usb = mounts?.result?.find(m => m.mount == '/mnt/usb');
+		const usbUsed = usb ? Math.max(0, (usb.size || 0) - (usb.free ?? usb.avail ?? usb.size ?? 0)) : null;
+		const usbP = usb ? pct(usbUsed, usb.size) : null;
+		const status = usb ? badge(usbP < 85 ? 'ok' : usbP < 95 ? 'warn' : 'bad', `USB ${usbP}%`) : root.total ? badge(rootP < 85 ? 'ok' : rootP < 95 ? 'warn' : 'bad', `${rootP}%`) : null;
 		const body = h('div', { class: 'aw-stack' },
-			root.total && awKv('Overlay flash', `${mb(rootUsed)} / ${mb(root.total)} MB`),
+			root.total && awKv('Overlay flash', `${mb(rootUsed)} / ${mb(root.total)} MB (${rootP}%)`),
 			tmp.total && awKv('RAM tmpfs', `${mb(tmp.used || 0)} / ${mb(tmp.total)} MB`),
-			awKv('Swap', swap.total ? `${mb(swap.total - swap.free)} / ${mb(swap.total)} MB` : 'Not configured'));
+			awKv('Swap', swap.total ? `${mb(swap.total - swap.free)} / ${mb(swap.total)} MB` : 'Not configured'),
+			usb ? awKv('USB /mnt/usb', `${gb(usbUsed)} / ${gb(usb.size)} GB (${usbP}%) ? ${gb(usb.avail ?? usb.free)} free`)
+				: awKv('USB /mnt/usb', mounts ? 'Not mounted' : 'Unavailable'));
 		return awCard('box', 'Storage', status, body, [ 'Manage', '#/system' ], 'aw-half aw-storage');
+	},
+	aitoCard(aito) {
+		const insights = aito?.insights?.data;
+		const advisories = aito?.advisories?.data;
+		const phase5 = aito?.phase5?.data;
+		const errors = [];
+		if (!insights) errors.push(aito?.insights?.error || 'insights unavailable');
+		if (!advisories) errors.push(aito?.advisories?.error || 'advisories unavailable');
+		if (!phase5) errors.push(aito?.phase5?.error || 'phase5 unavailable');
+		if (!insights && !advisories && !phase5)
+			return awCard('system', 'AITO Intelligence', badge('off', 'Unavailable'),
+				h('p', { class: 'aw-service-sub' }, 'AITO read-only reports unavailable (USB or fallback).'),
+				null, 'aw-half cg-aito');
+		const dq = insights?.data_quality || {};
+		const anomalies = Array.isArray(insights?.anomalies) ? insights.anomalies : [];
+		const recs = Array.isArray(insights?.recommendations) ? insights.recommendations : [];
+		const activeAdv = Array.isArray(advisories?.advisories) ? advisories.advisories.filter(a => a && a.status != 'resolved') : [];
+		const p5sum = phase5?.summary || {};
+		const staleMinutes = dq.minutes_since_last_record;
+		const stale = typeof staleMinutes === 'number' && staleMinutes > 10;
+		const updatedTs = insights?.generated_at || advisories?.generated_at || phase5?.generated_at;
+		const age = updatedTs ? Math.max(0, Math.round(Date.now() / 1000 - updatedTs)) : null;
+		const status = stale || errors.length ? badge('warn', stale ? 'Stale' : 'Partial')
+			: badge('ok', insights?.mode || phase5?.mode || 'observe');
+		const rowsList = [
+			[ 'Mode', insights?.mode ? `${insights.mode} (read-only)` : phase5?.mode || 'Unavailable' ],
+			[ 'Learning', insights ? `${dq.baseline_maturity || 'unknown'} - ${Number(insights.records_processed || 0).toLocaleString()} records` : 'Unavailable' ],
+			[ 'Anomalies', insights ? `${anomalies.length}${anomalies[0]?.metric ? ' - ' + anomalies[0].metric : ''}` : 'Unavailable' ],
+			[ 'Advisories', advisories ? `${advisories.active_count ?? activeAdv.length} active / ${advisories.resolved_count ?? 0} resolved` : 'Unavailable' ],
+			[ 'Phase 5', phase5 ? `${p5sum.overall_status || 'unknown'} - ${p5sum.metrics_ok ?? 0}/${p5sum.metrics_total ?? 0} metrics` : (aito?.phase5?.error || 'Unavailable') ],
+			[ 'Watch', phase5 ? `${p5sum.emerging_watch_count ?? 0} emerging` : 'Unavailable' ],
+			[ 'Updated', age == null ? 'Unavailable' : `${Math.round(age / 60)} min ago${stale ? ' (stale)' : ''}` ]
+		];
+		const latest = activeAdv[0]?.observation || recs[0]?.observation || anomalies[0]?.metric;
+		const body = h('div', { class: 'aw-stack' },
+			rows(rowsList),
+			latest && h('p', { class: 'aw-service-sub cg-aito-advisory' }, String(latest).slice(0, 220)),
+			errors.length > 0 && h('p', { class: 'aw-service-sub cg-aito-warn' }, `Missing: ${errors.join(', ')}`),
+			h('p', { class: 'aw-service-sub' }, 'Read-only observe mode. No execution controls.'));
+		return awCard('system', 'AITO Intelligence', status, body, null, 'aw-half cg-aito');
 	},
 
 	piholeCard(pi, piStats) {

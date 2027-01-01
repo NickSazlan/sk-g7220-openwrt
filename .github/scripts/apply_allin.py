@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Apply the all-in SK-G7220 build customizations to fresh v0.7.1 checkouts."""
 from pathlib import Path
-import re, shutil, sys
+import json, re, shutil, sys
 
 ROOT = Path(sys.argv[1]) if len(sys.argv) > 1 else Path('src')
 SK = ROOT / 'alphawrt-sk-g7220'
@@ -68,17 +68,43 @@ for rel in ('package/alphawrt-ui/root/usr/share/rpcd/ucode/alphawrt.traffic',
         raise SystemExit(f'rpcd hotfix needle not found in {p}')
     p.write_text(s2)
 
-# ---- AlphaWRT Simple UI: bake the custom Home v11 and 1-5 s live refresh ----
+# ---- AlphaWRT Simple UI: Cyber Grid theme + custom Home and 1-5 s refresh ----
 HELPER = Path(__file__).resolve().parent
 ui = GN / 'package/alphawrt-ui/root/www/alphawrt'
-home_src = HELPER / 'home.js'
-if not home_src.is_file():
-    raise SystemExit(f'missing helper asset: {home_src}')
-write(ui / 'pages/home.js', home_src.read_text())
+for asset in ('index.html', 'cyber.css', 'chart.js', 'home.js'):
+    if not (HELPER / asset).is_file():
+        raise SystemExit(f'missing helper asset: {HELPER / asset}')
+write(ui / 'index.html', (HELPER / 'index.html').read_text())
+write(ui / 'cyber.css', (HELPER / 'cyber.css').read_text())
+write(ui / 'lib/chart.js', (HELPER / 'chart.js').read_text())
+write(ui / 'pages/home.js', (HELPER / 'home.js').read_text())
 sub(ui / 'app.js',
     '\t\tawait sleep(5000);\n\t\tif (mine != shown) return;\n',
     '\t\tawait sleep(Math.min(60, Math.max(1, Number(tick.interval) || 5)) * 1000);\n'
     '\t\tif (mine != shown) return;\n')
+
+# ---- Simple UI ACL: read-only thermal/AITO paths + getMountPoints ----
+acl = GN / 'package/alphawrt-ui/root/usr/share/rpcd/acl.d/alphawrt-ui.json'
+if not acl.is_file():
+    raise SystemExit(f'missing Simple UI ACL: {acl}')
+aj = json.loads(acl.read_text())
+ar = aj['alphawrt-ui']['read']
+al = ar.setdefault('ubus', {}).setdefault('luci', [])
+for m in ('getTimezones', 'getMountPoints'):
+    if m not in al:
+        al.append(m)
+af = ar.setdefault('file', {})
+for p in (
+    '/sys/class/thermal/thermal_zone0/temp',
+    '/mnt/usb/.aito/insights-latest.json',
+    '/mnt/usb/.aito/advisories-latest.json',
+    '/mnt/usb/.aito/learning-state.json',
+    '/mnt/usb/.aito/advisory-state.json',
+    '/mnt/usb/.aito/phase5/phase5-report.json',
+    '/opt/aito/data/phase5/phase5-report.json',
+):
+    af[p] = [ 'read' ]
+acl.write_text(json.dumps(aj, indent='\t') + '\n')
 
 # ---- LuCI AlphaWRT theme: make the Simple button work on mobile ----
 # Point it straight at /alphawrt/ (avoids a stale cached / redirect) and add an
